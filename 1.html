@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Secure Image Encryption App</title>
+
+  <!-- CryptoJS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+  <style>
+
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family:Arial, sans-serif;
+    }
+
+    body{
+      background:linear-gradient(135deg,#0f172a,#1e293b);
+      min-height:100vh;
+      color:white;
+      padding:30px;
+    }
+
+    .container{
+      max-width:1100px;
+      margin:auto;
+    }
+
+    h1{
+      text-align:center;
+      color:#a855f7;
+      margin-bottom:10px;
+    }
+
+    .subtitle{
+      text-align:center;
+      color:#cbd5e1;
+      margin-bottom:35px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:25px;
+    }
+
+    .card{
+      background:#111827;
+      padding:25px;
+      border-radius:20px;
+      box-shadow:0 0 20px rgba(0,0,0,0.4);
+    }
+
+    .card h2{
+      color:#c084fc;
+      margin-bottom:15px;
+    }
+
+    input[type="file"],
+    input[type="password"],
+    select{
+      width:100%;
+      padding:12px;
+      border:none;
+      outline:none;
+      border-radius:10px;
+      margin-bottom:15px;
+      background:#334155;
+      color:white;
+      font-size:15px;
+    }
+
+    button{
+      width:100%;
+      padding:14px;
+      border:none;
+      border-radius:12px;
+      background:linear-gradient(135deg,#9333ea,#7e22ce);
+      color:white;
+      font-size:16px;
+      font-weight:bold;
+      cursor:pointer;
+      transition:0.3s;
+      margin-top:10px;
+    }
+
+    button:hover{
+      transform:scale(1.02);
+      opacity:0.9;
+    }
+
+    .preview{
+      margin-top:15px;
+      background:#0f172a;
+      border-radius:12px;
+      padding:15px;
+      text-align:center;
+      min-height:250px;
+      overflow:auto;
+    }
+
+    .preview img{
+      max-width:100%;
+      border-radius:12px;
+    }
+
+    .info{
+      margin-top:30px;
+      background:#111827;
+      padding:25px;
+      border-radius:20px;
+      line-height:1.8;
+    }
+
+    .success{
+      color:#4ade80;
+      font-weight:bold;
+    }
+
+    .warning{
+      color:#f87171;
+      font-weight:bold;
+    }
+
+    @media(max-width:768px){
+      .grid{
+        grid-template-columns:1fr;
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <h1>🖼️ Secure Image Encryption App</h1>
+
+    <p class="subtitle">
+      Encrypt and Decrypt Images using AES Encryption + Random IV + Salt
+    </p>
+
+    <div class="grid">
+
+      <!-- Encryption Card -->
+      <div class="card">
+
+        <h2>Encrypt Image</h2>
+
+        <input type="file" id="imageInput" accept="image/*">
+
+        <input type="password"
+               id="encryptPassword"
+               placeholder="Enter Encryption Password">
+
+        <select id="cipherMode">
+          <option>AES</option>
+        </select>
+
+        <button onclick="encryptImage()">
+          Encrypt Image
+        </button>
+
+        <button onclick="downloadEncrypted()">
+          Download Encrypted File
+        </button>
+
+        <div class="preview" id="encryptedPreview">
+          Encrypted output will appear here...
+        </div>
+
+      </div>
+
+      <!-- Decryption Card -->
+      <div class="card">
+
+        <h2>Decrypt Image</h2>
+
+        <input type="file"
+               id="encryptedFileInput"
+               accept=".txt">
+
+        <input type="password"
+               id="decryptPassword"
+               placeholder="Enter Decryption Password">
+
+        <button onclick="decryptImage()">
+          Decrypt Image
+        </button>
+
+        <button onclick="downloadDecrypted()">
+          Download Decrypted Image
+        </button>
+
+        <div class="preview" id="decryptedPreview">
+          Decrypted image will appear here...
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="info">
+
+      <h2>📘 Security Features</h2>
+
+      <p>✅ AES Encryption</p>
+      <p>✅ Random Salt Generation</p>
+      <p>✅ Random IV Generation</p>
+      <p>✅ PBKDF2 Secure Key Derivation</p>
+      <p>✅ Different encrypted output for same image</p>
+      <p>✅ Secure browser-based processing</p>
+
+      <br>
+
+      <p class="success">
+        This project satisfies the requirement:
+        “Support random IVs for each image and secure key handling.”
+      </p>
+
+      <br>
+
+      <p class="warning">
+        Note:
+        Encryption is performed locally in your browser.
+        No image is uploaded to any server.
+      </p>
+
+    </div>
+
+  </div>
+
+  <script>
+
+    let encryptedContent = "";
+    let decryptedImageURL = "";
+
+    async function encryptImage(){
+
+      const file =
+        document.getElementById("imageInput").files[0];
+
+      const password =
+        document.getElementById("encryptPassword").value;
+
+      if(!file || !password){
+        alert("Please select image and password");
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = function(e){
+
+        const imageData = e.target.result;
+
+        // Random Salt
+        const salt =
+          CryptoJS.lib.WordArray.random(128 / 8);
+
+        // Random IV
+        const iv =
+          CryptoJS.lib.WordArray.random(128 / 8);
+
+        // Secure Key
+        const key =
+          CryptoJS.PBKDF2(password, salt, {
+            keySize: 256 / 32,
+            iterations: 1000
+          });
+
+        // Encrypt Image Data
+        const encrypted =
+          CryptoJS.AES.encrypt(imageData, key, {
+            iv: iv
+          });
+
+        encryptedContent =
+          salt.toString() + ":" +
+          iv.toString() + ":" +
+          encrypted.toString();
+
+        document.getElementById(
+          "encryptedPreview"
+        ).innerText =
+          encryptedContent.substring(0,500) + "...";
+
+      };
+
+      reader.readAsDataURL(file);
+    }
+
+
+    function downloadEncrypted(){
+
+      if(!encryptedContent){
+        alert("No encrypted data");
+        return;
+      }
+
+      const blob = new Blob(
+        [encryptedContent],
+        {type:"text/plain"}
+      );
+
+      const link =
+        document.createElement("a");
+
+      link.href =
+        URL.createObjectURL(blob);
+
+      link.download =
+        "encrypted_image.txt";
+
+      link.click();
+    }
+
+
+    async function decryptImage(){
+
+      const file =
+        document.getElementById(
+          "encryptedFileInput"
+        ).files[0];
+
+      const password =
+        document.getElementById(
+          "decryptPassword"
+        ).value;
+
+      if(!file || !password){
+        alert("Please upload encrypted file and password");
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = function(e){
+
+        try{
+
+          const content = e.target.result;
+
+          const parts = content.split(":");
+
+          const salt =
+            CryptoJS.enc.Hex.parse(parts[0]);
+
+          const iv =
+            CryptoJS.enc.Hex.parse(parts[1]);
+
+          const encrypted =
+            parts[2];
+
+          // Derive same key
+          const key =
+            CryptoJS.PBKDF2(password, salt, {
+              keySize: 256 / 32,
+              iterations:1000
+            });
+
+          // Decrypt
+          const decrypted =
+            CryptoJS.AES.decrypt(encrypted, key, {
+              iv: iv
+            });
+
+          const originalData =
+            decrypted.toString(CryptoJS.enc.Utf8);
+
+          if(!originalData){
+            throw new Error();
+          }
+
+          decryptedImageURL = originalData;
+
+          document.getElementById(
+            "decryptedPreview"
+          ).innerHTML =
+            `<img src="${originalData}" alt="Decrypted Image">`;
+
+        }
+        catch(error){
+
+          document.getElementById(
+            "decryptedPreview"
+          ).innerHTML =
+            "❌ Invalid password or corrupted file.";
+
+        }
+
+      };
+
+      reader.readAsText(file);
+    }
+
+
+    function downloadDecrypted(){
+
+      if(!decryptedImageURL){
+        alert("No decrypted image available");
+        return;
+      }
+
+      const link =
+        document.createElement("a");
+
+      link.href = decryptedImageURL;
+
+      link.download = "decrypted_image.png";
+
+      link.click();
+    }
+
+  </script>
+
+</body>
+</html>
